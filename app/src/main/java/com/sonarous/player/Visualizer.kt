@@ -9,10 +9,12 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -32,8 +34,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -48,10 +53,7 @@ import kotlinx.coroutines.launch
 
 @OptIn(UnstableApi::class)
 @Composable
-fun Visualizer(
-    visualizer: PlayerService.AudioVisualizerProcessor,
-    viewModel: PlayerViewModel
-) {
+fun Visualizer(visualizer: PlayerService.AudioVisualizerProcessor, viewModel: PlayerViewModel) {
     val scope = rememberCoroutineScope()
     var visualizerList by remember { mutableStateOf(doubleArrayOf()) }
     var volume by remember { mutableDoubleStateOf(0.0) }
@@ -64,6 +66,22 @@ fun Visualizer(
             volume = stateFlowData.value.volume
         }
     }
+    val tick = viewModel.currentSongPosition
+    if (viewModel.showLargeVisualizer) {
+        Box(Modifier.size(340.dp, 140.dp)) {
+            LargeVisualizerContainer()
+            if (viewModel.isPlaying) {
+                LargeVisualizer(visualizerList, tick)
+            }
+        }
+    } else {
+        SmallVisualizer(viewModel, visualizerList, volume)
+    }
+
+}
+
+@Composable
+private fun SmallVisualizer(viewModel: PlayerViewModel, visualizerList: DoubleArray, volume: Double) {
     Row(
         modifier = Modifier
             .size(340.dp, 140.dp)
@@ -73,34 +91,65 @@ fun Visualizer(
     ) {
         val fieldName = listOf("63", "16O", "4OO", "1k", "2.5k", "6.3k", "16k")
         VolumeLevelAxis(viewModel)
-        //======================== Volume level ========================//
-        Column(
-            modifier = Modifier
-                .fillMaxHeight()
-                .width(35.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Bottom
-        ) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy((-2).dp)
-            ) {
-                val tick = viewModel.currentSongPosition
-                if (viewModel.isPlaying) {
-                    VolumeLevelText(tick, viewModel, volume)
-                    VolumeLevelText(tick, viewModel, volume)
-                }
-            }
-        }
-        Spacer(
-            modifier = Modifier
-                .width(15.dp)
-        )
-        //======================== Equaliser ========================//
+        VolumeLevels(viewModel, volume)
+        Spacer(modifier = Modifier.width(15.dp))
         VisualizerLevelAxis(viewModel)
-        for (i in 0..6) { // 7 band EQ
+        for (i in 0..6) {
             VisualizerLevelColumn(fieldName[i], viewModel, visualizerList)
         }
     }
+}
+
+@Composable
+private fun VolumeLevels(viewModel: PlayerViewModel, volume: Double) {
+    Column(
+        modifier = Modifier
+            .fillMaxHeight()
+            .width(35.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Bottom
+    ) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy((-2).dp)
+        ) {
+            val tick = viewModel.currentSongPosition
+            if (viewModel.isPlaying) {
+                VolumeLevelText(tick, viewModel, volume)
+                VolumeLevelText(tick, viewModel, volume)
+            }
+        }
+    }
+}
+
+@Composable
+private fun LargeVisualizer(visualizerList: DoubleArray, tick: Float) {
+    Row(
+        modifier = Modifier
+            .size(340.dp, 140.dp)
+            .padding(horizontal = 15.dp),
+        verticalAlignment = Alignment.Bottom,
+        horizontalArrangement = Arrangement.SpaceEvenly
+    ) {
+        tick
+        Canvas(Modifier.fillMaxSize()) {
+            val spacing = size.width / 50
+            val path = Path().apply {
+                moveTo(0f, size.height)
+                for (i in visualizerList.indices) {
+                    val x = i * spacing
+                    val y = (size.height - visualizerList[i]).coerceIn(0.0, size.height.toDouble()).toFloat()
+                    moveTo(x, y)
+                    lineTo(x, size.height)
+                }
+            }
+            drawPath(path, Color.White, style = Stroke(1f))
+        }
+    }
+}
+
+@Composable
+fun LargeVisualizerContainer() {
+
 }
 
 @Composable

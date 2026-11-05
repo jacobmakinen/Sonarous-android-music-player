@@ -17,6 +17,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.media3.common.MediaMetadata
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaController
 import com.sonarous.player.AlbumInfo
@@ -83,6 +84,7 @@ class PlayerViewModel : ViewModel() {
     //========================= Miscellaneous/Settings =========================//
     var loadingFinished by mutableStateOf(false)
     var showVisualizer by mutableStateOf(true)
+    var showLargeVisualizer by mutableStateOf(true)
     var audioEffectMenuExpanded by mutableStateOf(false)
     var audioEffectSpeed by mutableFloatStateOf(1f)
     var audioEffectPitch by mutableFloatStateOf(1f)
@@ -101,6 +103,7 @@ class PlayerViewModel : ViewModel() {
     var editSongTagLauncher: ActivityResultLauncher<IntentSenderRequest>? = null
     var editSongTags: Array<Pair<FieldKey, String>>? = null
     //========================= Init from JSON =========================//
+    @UnstableApi
     fun initViewModel(context: Context) {
         val settingsManager = SettingsManager(context)
         val settings = settingsManager.loadSettings()
@@ -119,6 +122,7 @@ class PlayerViewModel : ViewModel() {
         colorMap.putAll(intToColorMap)
         otherColorMap.putAll(intToColorMap)
         showVisualizer = settings.showVisualizer
+        showLargeVisualizer = settings.showLargeVisualizer
     }
     //========================= Setters =========================
     fun updateLastPlayedUnshuffledSong() {

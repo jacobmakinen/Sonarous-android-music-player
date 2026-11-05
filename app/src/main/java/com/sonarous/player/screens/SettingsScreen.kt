@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -54,6 +53,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.media3.common.util.UnstableApi
 import androidx.navigation.NavController
 import com.github.skydoves.colorpicker.compose.AlphaSlider
 import com.github.skydoves.colorpicker.compose.AlphaTile
@@ -67,6 +67,7 @@ import com.sonarous.player.Screens
 import com.sonarous.player.SettingsData
 import com.sonarous.player.SettingsManager
 import com.sonarous.player.Text
+import com.sonarous.player.components.PlayerService
 import com.sonarous.player.components.PlayerViewModel
 import com.sonarous.player.increaseBrightness
 import com.sonarous.player.ui.theme.LcdGrey
@@ -87,44 +88,44 @@ fun Settings(navController: NavController, viewModel: PlayerViewModel) {
         // Top bar
         NavHostBackButtonRow(viewModel, navController, "Settings")
         Spacer(Modifier.height(15.dp))
-        LazyColumn(
+        Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(start = 10.dp),
             verticalArrangement = Arrangement.Top,
             horizontalAlignment = Alignment.Start
         ) {
-            item {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(25.dp)
-                        .clickable(
-                            onClick = {
-                                navController.navigate(Screens.THEME_CHANGE.name)
-                            }
-                        ),
-                    horizontalArrangement = Arrangement.Start,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(
-                        painterResource(R.drawable.color_pallette),
-                        contentDescription = "Customisation",
-                        tint = viewModel.iconColor
-                    )
-                    Spacer(Modifier.width(5.dp))
-                    Text(
-                        "Customisation",
-                        viewModel = viewModel
-                    )
-                }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(25.dp)
+                    .clickable(
+                        onClick = {
+                            navController.navigate(Screens.THEME_CHANGE.name)
+                        }
+                    ),
+                horizontalArrangement = Arrangement.Start,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    painterResource(R.drawable.color_pallette),
+                    contentDescription = "Customisation",
+                    tint = viewModel.iconColor
+                )
+                Spacer(Modifier.width(5.dp))
+                Text(
+                    "Customisation",
+                    viewModel = viewModel
+                )
             }
         }
     }
 }
+
+@androidx.annotation.OptIn(UnstableApi::class)
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HorizontalThemeChange(viewModel: PlayerViewModel, navController: NavController, context: Context) {
+fun HorizontalThemeChange(viewModel: PlayerViewModel, navController: NavController, context: Context, audioProcessor: PlayerService.AudioVisualizerProcessor) {
     val scrollState = ScrollState(0)
     val tmpColorSettings = mutableMapOf<String, Int>()
     val tmpMiscSettings = mutableMapOf(
@@ -138,48 +139,12 @@ fun HorizontalThemeChange(viewModel: PlayerViewModel, navController: NavControll
             .windowInsetsPadding(WindowInsets.navigationBars)
             .windowInsetsPadding(WindowInsets.displayCutout)
             .padding(horizontal = 5.dp)
-            .verticalScroll(
-                state = scrollState
-            ),
+            .verticalScroll(state = scrollState),
         verticalArrangement = Arrangement.Top,
         horizontalAlignment = Alignment.Start
     ) {
-        // Back arrow
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(43.dp)
-                .background(viewModel.backgroundColor),
-            horizontalArrangement = Arrangement.Start,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            IconButton(
-                content = {
-                    Icon(
-                        painterResource(R.drawable.arrow_back),
-                        contentDescription = "Back arrow"
-                    )
-                },
-                onClick = {
-                    navController.popBackStack()
-                },
-                colors = IconButtonColors(
-                    contentColor = viewModel.iconColor,
-                    containerColor = Color.Transparent,
-                    disabledContentColor = viewModel.iconColor,
-                    disabledContainerColor = Color.Transparent
-                )
-            )
-            Spacer(
-                modifier = Modifier
-                    .width(5.dp)
-            )
-            LargeText("Theme change", viewModel = viewModel)
-        }
-        Spacer(
-            modifier = Modifier
-                .height(10.dp)
-        )
+        NavHostBackButtonRow(viewModel, navController, "Theme change")
+        Spacer(modifier = Modifier.height(10.dp))
         // To choose the colors for UI
         ColourListDropDownMenu("Background", "background", viewModel, tmpColorSettings, viewModel.backgroundColor)
         ColourOtherListDropDownMenu("Text", "text", viewModel, tmpColorSettings, viewModel.textColor)
@@ -189,6 +154,7 @@ fun HorizontalThemeChange(viewModel: PlayerViewModel, navController: NavControll
         ColourListDropDownMenu("Seek bar thumb","sliderThumb", viewModel, tmpColorSettings, viewModel.sliderThumbColor)
         ColourListDropDownMenu("Seek bar track","sliderTrack", viewModel, tmpColorSettings, viewModel.sliderTrackColor)
         VisualizerVisibilitySwitch(viewModel, tmpMiscSettings)
+        VisualizerTypeSwitch(viewModel, tmpMiscSettings)
         // Customisation buttons
         Row(
             modifier = Modifier
@@ -207,14 +173,15 @@ fun HorizontalThemeChange(viewModel: PlayerViewModel, navController: NavControll
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.End
         ) {
-            SaveChangesButton(tmpColorSettings, tmpMiscSettings,context, viewModel)
+            SaveChangesButton(tmpColorSettings, tmpMiscSettings,context, viewModel, audioProcessor)
         }
     }
 }
 
+@androidx.annotation.OptIn(UnstableApi::class)
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PortraitThemeChange(viewModel: PlayerViewModel, navController: NavController, context: Context) {
+fun PortraitThemeChange(viewModel: PlayerViewModel, navController: NavController, context: Context, audioProcessor: PlayerService.AudioVisualizerProcessor) {
     val tmpColorSettings = mutableMapOf<String, Int>()
     val tmpMiscSettings = mutableMapOf(
         "showVisualizer" to viewModel.showVisualizer
@@ -229,38 +196,7 @@ fun PortraitThemeChange(viewModel: PlayerViewModel, navController: NavController
         verticalArrangement = Arrangement.Top,
         horizontalAlignment = Alignment.Start
     ) {
-        // Back arrow
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(43.dp)
-                .background(viewModel.backgroundColor),
-            horizontalArrangement = Arrangement.Start,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            IconButton(
-                content = {
-                    Icon(
-                        painterResource(R.drawable.arrow_back),
-                        contentDescription = "Back arrow"
-                    )
-                },
-                onClick = {
-                    navController.popBackStack()
-                },
-                colors = IconButtonColors(
-                    contentColor = viewModel.iconColor,
-                    containerColor = Color.Transparent,
-                    disabledContentColor = viewModel.iconColor,
-                    disabledContainerColor = Color.Transparent
-                )
-            )
-            Spacer(
-                modifier = Modifier
-                    .width(5.dp)
-            )
-            LargeText("Theme change", viewModel = viewModel)
-        }
+        NavHostBackButtonRow(viewModel, navController, "Theme change")
         Spacer(
             modifier = Modifier
                 .height(10.dp)
@@ -274,6 +210,7 @@ fun PortraitThemeChange(viewModel: PlayerViewModel, navController: NavController
         ColourListDropDownMenu("Seek bar thumb","sliderThumb", viewModel, tmpColorSettings, viewModel.sliderThumbColor)
         ColourListDropDownMenu("Seek bar track","sliderTrack", viewModel, tmpColorSettings, viewModel.sliderTrackColor)
         VisualizerVisibilitySwitch(viewModel, tmpMiscSettings)
+        VisualizerTypeSwitch(viewModel, tmpMiscSettings)
         // Customisation buttons
         Row(
             modifier = Modifier
@@ -292,7 +229,7 @@ fun PortraitThemeChange(viewModel: PlayerViewModel, navController: NavController
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.End
         ) {
-            SaveChangesButton(tmpColorSettings, tmpMiscSettings,context, viewModel)
+            SaveChangesButton(tmpColorSettings, tmpMiscSettings,context, viewModel, audioProcessor)
         }
     }
 }
@@ -315,6 +252,40 @@ fun VisualizerVisibilitySwitch(viewModel: PlayerViewModel, tmpMiscSettings: Muta
             onCheckedChange = {
                 switched = !switched
                 tmpMiscSettings["showVisualizer"] = switched
+            },
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = viewModel.iconColor,
+                checkedTrackColor = viewModel.backgroundColor,
+                checkedBorderColor = viewModel.iconColor,
+                checkedIconColor = viewModel.iconColor,
+                uncheckedThumbColor = viewModel.iconColor,
+                uncheckedTrackColor = viewModel.backgroundColor,
+                uncheckedBorderColor = viewModel.iconColor,
+                uncheckedIconColor = viewModel.iconColor,
+            )
+        )
+    }
+}
+
+@Composable
+fun VisualizerTypeSwitch(viewModel: PlayerViewModel, tmpMiscSettings: MutableMap<String, Boolean>) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(50.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        var switched by remember { mutableStateOf(viewModel.showLargeVisualizer) }
+        Text(
+            "Switch visualizer type",
+            viewModel = viewModel
+        )
+        Switch(
+            checked = switched,
+            onCheckedChange = {
+                switched = !switched
+                tmpMiscSettings["showLargeVisualizer"] = switched
             },
             colors = SwitchDefaults.colors(
                 checkedThumbColor = viewModel.iconColor,
@@ -386,12 +357,15 @@ fun CustomColorButton(
         )
     }
 }
+
+@androidx.annotation.OptIn(UnstableApi::class)
 @Composable
 fun SaveChangesButton(
     tmpColorSettings: MutableMap<String, Int>,
     tmpMiscSettings: MutableMap<String, Boolean>,
     context: Context,
-    viewModel: PlayerViewModel
+    viewModel: PlayerViewModel,
+    audioProcessor: PlayerService.AudioVisualizerProcessor
 ) {
     Button(
         modifier = Modifier
@@ -403,11 +377,12 @@ fun SaveChangesButton(
                     viewModel.updateColor(i, Color(tmpColorSettings[i]!!))
                 }
             }
-            viewModel.showVisualizer = (
-                tmpMiscSettings.getOrElse(
-                    "showVisualizer"
-                ) { true }
-            )
+            val showLargeVisualizer = tmpMiscSettings["showLargeVisualizer"]
+            viewModel.showVisualizer = tmpMiscSettings["showVisualizer"] ?: true
+            viewModel.showLargeVisualizer = showLargeVisualizer ?: true
+            if (showLargeVisualizer != audioProcessor.usingLargeVisualiser && showLargeVisualizer != null) {
+                audioProcessor.switchVisualiserMode(showLargeVisualizer)
+            }
             saveChanges(viewModel, context)
         },
         colors = ButtonDefaults.buttonColors(
@@ -432,7 +407,8 @@ fun saveChanges(viewModel: PlayerViewModel, context: Context) {
         viewModel.sliderThumbColor.toArgb(),
         viewModel.sliderTrackColor.toArgb(),
         viewModel.customColorMap,
-        viewModel.showVisualizer
+        viewModel.showVisualizer,
+        viewModel.showLargeVisualizer
     )
     val settingsManager = SettingsManager(context)
     settingsManager.saveSettings(data)

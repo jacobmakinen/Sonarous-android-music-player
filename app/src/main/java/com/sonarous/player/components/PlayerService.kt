@@ -31,10 +31,13 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import org.jtransforms.fft.DoubleFFT_1D
+import java.lang.Thread.sleep
 import java.nio.BufferUnderflowException
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.math.cos
+import kotlin.math.log
+import kotlin.math.pow
 import kotlin.math.sqrt
 
 @UnstableApi
@@ -124,13 +127,31 @@ class PlayerService : MediaSessionService() {
         private var outputBuffer = ByteBuffer.allocateDirect(0).order(ByteOrder.nativeOrder())
         // 512 as it's a power of 2 and isn't too laggy
         private const val ARRAY_SIZE = 512
+        private var ARRAY_SIZE = 1024 // 1024 // 512
         private var fft = DoubleFFT_1D(ARRAY_SIZE.toLong())
         private var endOfStreamQueued = false
         private var isEnded = false
-        var visualizerList = DoubleArray(7)
-        var volume = 0.0
         var usingSonicProcessor = false
         private val emissionScope = CoroutineScope(Dispatchers.Default + SupervisorJob())
+        private var allowProcessorMod = true
+
+        // ---- Large visualiser
+        var usingLargeVisualiser = true
+            private set
+        val largeVisualizerIndexMap = IntArray(ARRAY_SIZE / 2)
+        private const val BANDS = 50
+
+        // Precompute mapped indices
+        init {
+            val factor = 20000f / (ARRAY_SIZE / 2f)
+            val f = { x: Int ->
+                val y = 50f * 400f.pow(x.toFloat() / BANDS.toFloat())
+                (y / factor).toInt().coerceIn(0, (ARRAY_SIZE / 2) - 1)
+            }
+            for (x in largeVisualizerIndexMap.indices) {
+                largeVisualizerIndexMap[x] = f(x)
+            }
+        }
 
         override fun configure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
             try {
@@ -161,23 +182,8 @@ class PlayerService : MediaSessionService() {
             if (usingSonicProcessor) {
                 sonicAudioProcessor.queueInput(inputBuffer)
             } else {
-                outputBuffer = inputBuffer // copyBuffer(inputBuffer)
+                outputBuffer = inputBuffer
             }
-        }
-
-        private fun copyBuffer(inputBuffer: ByteBuffer): ByteBuffer {
-            val size = inputBuffer.remaining()
-
-            if (outputBuffer.capacity() < size) {
-                outputBuffer = ByteBuffer.allocateDirect(size)
-                    .order(ByteOrder.nativeOrder())
-            } else {
-                outputBuffer.clear()
-            }
-
-            outputBuffer.put(inputBuffer)
-            outputBuffer.flip()
-            return outputBuffer
         }
 
         override fun queueEndOfStream() {
@@ -202,32 +208,35 @@ class PlayerService : MediaSessionService() {
         }
 
         private fun processVisualizerData(soundBuffer: ByteBuffer) {
-            //============================ Collecting buffer data ============================//
+            allowProcessorMod = false
+            // Collecting buffer data
             val fftArray = DoubleArray(ARRAY_SIZE)
-            var bufferVolume = getFftData(soundBuffer, fftArray)
+            val bufferVolume = getFftData(soundBuffer, fftArray)
 
-            //================================= Visualizer data =================================//
-
-            val absValueList = DoubleArray(fftArray.count() / 2)
-            var i = 0
-            while (i < fftArray.count() / 2) {
-                val real = fftArray[i * 2]
-                val imaginary = fftArray[i * 2 + 1]
-                absValueList[i] = sqrt(real * real + imaginary * imaginary)
-                i++
+            val absValueArray = DoubleArray(fftArray.count() / 2)
+            getRealValues(fftArray, absValueArray)
+            val capturedVisualizerList = if (usingLargeVisualiser) {
+                frequencyCalculatorLarge(absValueArray)
+            } else {
+                frequencyCalculatorSmall(absValueArray)
             }
-            bufferVolume = sqrt(bufferVolume / ARRAY_SIZE)
-            visualizerList = frequencyCalculator(absValueList)
-            volume = bufferVolume
-
-            val capturedVisualizerList = visualizerList.copyOf()
-            val capturedVolume = volume
-
+            val capturedVolume = sqrt(bufferVolume / ARRAY_SIZE)
+            allowProcessorMod = true
             emissionScope.launch {
+                // Estimated delay between processed buffer and sound output
                 delay(500)
                 _visualizerStateFlow.emit(
                     VisualiserData(capturedVisualizerList, capturedVolume)
                 )
+            }
+        }
+
+        private fun getRealValues(fftArray: DoubleArray, output: DoubleArray) {
+            // Skip index 0 & 1 as those store DC offset and Nyquist
+            for (i in 1 until fftArray.count() / 2) {
+                val real = fftArray[i * 2]
+                val imaginary = fftArray[i * 2 + 1]
+                output[i] = sqrt((real * real) + (imaginary * imaginary))
             }
         }
 
@@ -241,23 +250,62 @@ class PlayerService : MediaSessionService() {
             var bufferVolume = 0.0
             for (i in 0 until ARRAY_SIZE) {
                 try {
-                    shortValue = shortBuffer.get()
+                    // Take both L and R channels and average them
+                    shortValue = ((shortBuffer.get().toInt() + shortBuffer.get().toInt()) / 2).toShort()
                     bufferVolume += (shortValue * shortValue).toDouble() // To cancel out the - & + values
                     fftArray[i] = shortValue / 32768.0 // Normalisation
                 } catch (_: BufferUnderflowException) {
                     fftArray[i] = 0.0
                     bufferVolume += 0.0
                 }
-                if (fftArray[i].isNaN() or fftArray[i].isInfinite()) { // Prevent float NaN's
-                    fftArray[i] = 0.0
-                    bufferVolume += 0.0
-                }
                 val window = 0.5 * (1 - cos(2.0 * Math.PI * i / (ARRAY_SIZE - 1))) // Hann window to reduce sound leakage
                 fftArray[i] = fftArray[i] * window
             }
-            //================================= Visualizer data =================================//
             fft.realForward(fftArray)
             return bufferVolume
+        }
+
+        private fun frequencyCalculatorSmall(absValueList: DoubleArray): DoubleArray {
+            val tempList = DoubleArray(7)
+            tempList[0] = absValueList[1]
+            tempList[1] = absValueList[2]
+            tempList[2] = absValueList[4] // 5
+            tempList[3] = absValueList[9] // 13
+            tempList[4] = absValueList[23] // 32
+            tempList[5] = absValueList[59] // 80
+            tempList[6] = absValueList[150] // 205
+            return tempList
+        }
+
+        private fun frequencyCalculatorLarge(absValueArray: DoubleArray): DoubleArray {
+            val tmpList = DoubleArray(BANDS)
+            val factor1 = 11
+            val factor2 = 18
+            // Piecewise amp later bins as their signals are weaker
+            for (i in 0 until 24) {
+                tmpList[i] = factor1 * 20 * log(absValueArray[i], 10.0)
+            }
+            for (i in 24 until 40) {
+                val mappedIndex = largeVisualizerIndexMap[i]
+                tmpList[i] = factor1 * 20 * log(absValueArray[mappedIndex], 10.0)
+            }
+            for (i in 40 until tmpList.size) {
+                val mappedIndex = largeVisualizerIndexMap[i]
+                tmpList[i] = factor2 * 20 * log(absValueArray[mappedIndex], 10.0)
+            }
+            return tmpList
+        }
+
+        fun switchVisualiserMode(switchToLargeVisualiser: Boolean) {
+            if (switchToLargeVisualiser) {
+                while (!allowProcessorMod) sleep(0, 10)
+                usingLargeVisualiser = true
+//                ARRAY_SIZE = 1024
+            } else {
+                while (!allowProcessorMod) sleep(0, 10)
+                usingLargeVisualiser = false
+//                ARRAY_SIZE = 512
+            }
         }
 
         override fun isEnded(): Boolean = isEnded
@@ -281,17 +329,6 @@ class PlayerService : MediaSessionService() {
             isEnded = false
             endOfStreamQueued = false
             outputBuffer = AudioProcessor.EMPTY_BUFFER
-        }
-        private fun frequencyCalculator(absValueList: DoubleArray): DoubleArray {
-            val tempList = DoubleArray(7)
-            tempList[0] = (absValueList[1])
-            tempList[1] = (absValueList[2])
-            tempList[2] = (absValueList[5])
-            tempList[3] = (absValueList[13])
-            tempList[4] = (absValueList[32])
-            tempList[5] = (absValueList[80])
-            tempList[6] = (absValueList[205])
-            return tempList
         }
     }
 }

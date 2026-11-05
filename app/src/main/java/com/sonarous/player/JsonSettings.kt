@@ -20,6 +20,7 @@ data class SettingsData(
     val sliderTrackColor: Int = changeBrightness(Color.White.toArgb(), 0.8f).toArgb(),
     val customColors: Map<String, Int>,
     val showVisualizer: Boolean = true,
+    val showLargeVisualizer: Boolean = true
 )
 
 class SettingsManager(context: Context) {

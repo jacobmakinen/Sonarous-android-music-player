@@ -21,7 +21,6 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
-import androidx.annotation.OptIn
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -66,7 +65,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.seconds
 
-@kotlin.OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @UnstableApi
 class MainActivity : ComponentActivity() {
     private val viewModel by viewModels<PlayerViewModel>(
@@ -151,6 +150,7 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             val audioProcessor = PlayerService.AudioVisualizerProcessor
             audioProcessor.isVisualiserOn = true
+            audioProcessor.switchVisualiserMode(viewModel.showLargeVisualizer)
             viewModel.mediaInfoPair = getMediaInfo(applicationContext, requestPermissionLauncher)
 
             val determinedOverlayRequest = mutableStateOf(false)
