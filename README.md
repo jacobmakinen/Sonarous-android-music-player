@@ -2,10 +2,12 @@
 A music player written in Kotlin for Android version 11 and above.
 
 ## Highlights
-- It has an audio visualizer
-- The pitch and speed of music can be changed
-- The UI's colors can be customised
-- The overlay allows you to switch the playing queued songs from anywhere on your phone
+- Audio visualizer
+- Pitch and speed of music can be changed
+- UI's colors can be customised
+- Overlay which allows you to switch between queued songs from anywhere on your phone
+- Playlists
+- Song tag editing
 
 ## Installation
 To install, download the apk from releases and install it on an android phone, alternatively you can git clone this repo and build it with `./gradlew`
