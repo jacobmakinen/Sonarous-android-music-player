@@ -126,7 +126,6 @@ class PlayerService : MediaSessionService() {
         private val sonicAudioProcessor = SonicAudioProcessor()
         private var outputBuffer = ByteBuffer.allocateDirect(0).order(ByteOrder.nativeOrder())
         // 512 as it's a power of 2 and isn't too laggy
-        private const val ARRAY_SIZE = 512
         private var ARRAY_SIZE = 1024 // 1024 // 512
         private var fft = DoubleFFT_1D(ARRAY_SIZE.toLong())
         private var endOfStreamQueued = false

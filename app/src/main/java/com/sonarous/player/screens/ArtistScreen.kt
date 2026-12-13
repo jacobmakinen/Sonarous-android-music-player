@@ -133,7 +133,7 @@ fun ArtistSongs(
                 )
             }
             if (viewModel.showMoreSongOptions) {
-                MoreSongOptions(viewModel, mediaController, context)
+                MoreSongOptions(viewModel, songs, mediaController, context)
             }
         }
     }

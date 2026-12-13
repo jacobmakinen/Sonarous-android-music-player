@@ -1,15 +1,35 @@
-# Add project specific ProGuard rules here.
-# You can control the set of applied configuration files using the
-# proguardFiles setting in build.gradle.
-#
-# For more details, see
-#   http://developer.android.com/guide/developing/tools/proguard.html
+-dontwarn java.awt.Graphics2D
+-dontwarn java.awt.Image
+-dontwarn java.awt.geom.AffineTransform
+-dontwarn java.awt.image.ImageObserver
+-dontwarn java.awt.image.RenderedImage
+-dontwarn javax.imageio.ImageWriter
+-dontwarn javax.imageio.stream.ImageOutputStream
+-dontwarn java.awt.image.BufferedImage
+-dontwarn javax.imageio.ImageIO
+-dontwarn javax.imageio.stream.ImageInputStream
+-dontwarn javax.swing.filechooser.FileFilter
 
-# If your project uses WebView with JS, uncomment the following
-# and specify the fully qualified class name to the JavaScript interface
-# class:
-#-keepclassmembers class fqcn.of.javascript.interface.for.webview {
-#   public *;
+-keep class org.jcodec.containers.mp4.boxes.FileTypeBox {
+    public <init>(org.jcodec.containers.mp4.boxes.Header);
+}
+
+# Jaudiotagger
+-keep class org.jaudiotagger.** { *; }
+
+# JCodec MP4 reflection
+-keep class org.jcodec.containers.mp4.boxes.** {
+    *;
+}
+
+-keep class org.jcodec.containers.mp4.boxes.Header {
+    *;
+}
+
+# Preserve classes and constructors used by jaudiotagger reflection.
+# Allows for correct reflection but too broad
+#-keep class * {
+#    public <init>(...);
 #}
 
 # Uncomment this to preserve the line number information for

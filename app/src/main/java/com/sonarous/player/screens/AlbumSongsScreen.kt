@@ -125,7 +125,7 @@ fun AlbumSongsScreen(
                 ScrollBar(lazyColumnState, viewModel, lazyColumnSize.toFloat())
             }
             if (viewModel.showMoreSongOptions) {
-                MoreSongOptions(viewModel, mediaController, context)
+                MoreSongOptions(viewModel, songInfo, mediaController, context)
             }
         }
     }

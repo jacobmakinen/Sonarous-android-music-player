@@ -16,11 +16,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
-import androidx.media3.common.MediaMetadata
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaController
 import com.sonarous.player.AlbumInfo
+import com.sonarous.player.PlaylistManager
 import com.sonarous.player.SettingsManager
 import com.sonarous.player.SongInfo
 import com.sonarous.player.ui.theme.LcdBlueWhite
@@ -40,12 +40,16 @@ class PlayerViewModel : ViewModel() {
     var shuffleSongInfo = listOf<SongInfo>()
     var lastPlayedUnshuffledSong = 0
     var mediaInfoPair: Pair<List<SongInfo>, List<AlbumInfo>>? = null
+    var playlists by mutableStateOf<Map<String, List<String>>>(emptyMap())
     //========================= Playing modes =========================
     var isPlaying by mutableStateOf(false)
     var playingFromSongsScreen by mutableStateOf(true)
     var shuffleMode by mutableStateOf(false)
     var repeatMode by mutableIntStateOf(ExoPlayer.REPEAT_MODE_ALL)
     var queueingSongs by mutableStateOf(false)
+    var currentPlaylist by mutableStateOf<String?>("All")
+    var playlistAllSongs by mutableStateOf(true)
+    var playlistSongs by mutableStateOf(listOf<SongInfo>())
     //============================ Colours ===========================
     var backgroundColor = LcdGrey
     var textColor = Color.White
@@ -105,6 +109,11 @@ class PlayerViewModel : ViewModel() {
     //========================= Init from JSON =========================//
     @UnstableApi
     fun initViewModel(context: Context) {
+        initSettings(context)
+        playlists = PlaylistManager(context).getPlaylists()
+    }
+
+    private fun initSettings(context: Context) {
         val settingsManager = SettingsManager(context)
         val settings = settingsManager.loadSettings()
         backgroundColor = Color(settings.backgroundColor)

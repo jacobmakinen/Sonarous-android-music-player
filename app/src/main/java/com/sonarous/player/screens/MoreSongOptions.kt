@@ -8,41 +8,24 @@ import android.provider.MediaStore
 import android.util.Log
 import androidx.activity.result.IntentSenderRequest
 import androidx.annotation.DrawableRes
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material3.Icon
-import androidx.compose.material3.TextButton
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.MutableState
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.*
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Popup
-import androidx.compose.ui.window.PopupProperties
+import androidx.compose.ui.window.*
 import androidx.media3.common.MediaItem
 import androidx.media3.session.MediaController
+import com.sonarous.player.PlaylistManager
 import com.sonarous.player.R
 import com.sonarous.player.SongInfo
 import com.sonarous.player.Text
@@ -57,6 +40,7 @@ import java.io.IOException
 @Composable
 fun MoreSongOptions(
     viewModel: PlayerViewModel,
+    songInfo: List<SongInfo>,
     mediaController: MediaController?,
     context: Context,
 ) {
@@ -79,28 +63,117 @@ fun MoreSongOptions(
             ),
             alignment = Alignment.Center,
         ) {
+            val showPlaylists = remember { mutableStateOf(false) }
             Column(
-                modifier = Modifier
-                    .fillMaxHeight(0.55f)
-                    .fillMaxWidth(0.65f)
+                Modifier
+                    .fillMaxHeight(0.7f)
+                    .fillMaxWidth(0.75f)
                     .padding(horizontal = 5.dp)
                     .background(viewModel.backgroundColor)
-                    .border(0.dp, viewModel.iconColor)
-                    .padding(10.dp),
-                horizontalAlignment = Alignment.Start,
-                verticalArrangement = Arrangement.Top
             ) {
-                if (!showEditSong.value) {
-                    AddSongToQueue(viewModel, mediaController)
-                    ReplicateAlbumArt(viewModel)
-                    ReplaceAlbumArt(viewModel, context)
-                    EditSongTags(viewModel, showEditSong)
-                    DeleteSong(viewModel, context.contentResolver)
-                } else {
-                    EditSongTagScreen(viewModel, context)
+                MoreOptionsNavigationRow(viewModel, showPlaylists, showEditSong)
+                Column(
+                    modifier = Modifier
+                        .fillMaxHeight()
+                        .fillMaxWidth()
+                        .border(0.dp, viewModel.iconColor)
+                        .padding(10.dp),
+                    horizontalAlignment = Alignment.Start,
+                    verticalArrangement = Arrangement.Top
+                ) {
+                    if (!showPlaylists.value) {
+                        if (!showEditSong.value) {
+                            AddSongToQueue(viewModel, mediaController)
+                            ReplicateAlbumArt(viewModel)
+                            ReplaceAlbumArt(viewModel, context)
+                            EditSongTags(viewModel, showEditSong)
+                            DeleteSong(viewModel, context.contentResolver)
+                            AddToPlaylist(viewModel, showPlaylists)
+                        } else {
+                            EditSongTagScreen(viewModel, context)
+                        }
+                    } else {
+                        Playlists(
+                            viewModel,
+                            songInfo,
+                            context,
+                            false
+                        ) { playlist: String, songs: List<String> ->
+                            val song = viewModel.moreOptionsSelectedSong
+                            PlaylistManager(context).apply {
+                                if (viewModel.moreOptionsSelectedSong.id() !in songs) {
+                                    addSongToPlaylist(playlist, song.id())
+                                } else {
+                                    removeSongFromPlaylist(song.id(), playlist)
+                                }
+                                viewModel.playlists = getPlaylists()
+                            }
+                        }
+                    }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun MoreOptionsNavigationRow(viewModel: PlayerViewModel, showPlaylists: MutableState<Boolean>, showEditSong: MutableState<Boolean>) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .height(35.dp)
+            .border(0.dp, viewModel.iconColor)
+            .padding(5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        OptionsWindowBackButton(viewModel, showPlaylists, showEditSong)
+        CloseOptionsWindowButton(viewModel)
+    }
+}
+
+@Composable
+private fun OptionsWindowBackButton(viewModel: PlayerViewModel, showPlaylists: MutableState<Boolean>, showEditSong: MutableState<Boolean>) {
+    IconButton(
+        {
+            showPlaylists.value = false
+            showEditSong.value = false
+        },
+        Modifier.size(24.dp),
+        enabled = showPlaylists.value || showEditSong.value
+    ) {
+        Icon(
+            painterResource(R.drawable.arrow_back),
+            contentDescription = "Back arrow",
+            tint = viewModel.iconColor
+        )
+    }
+}
+
+@Composable
+private fun CloseOptionsWindowButton(viewModel: PlayerViewModel) {
+    IconButton(
+        { viewModel.showMoreSongOptions = false },
+        Modifier.size(24.dp)
+    ) {
+        Icon(
+            painterResource(R.drawable.clear),
+            contentDescription = "Cancel changes",
+            tint = viewModel.iconColor
+        )
+    }
+}
+
+@Composable
+private fun AddToPlaylist(viewModel: PlayerViewModel, showPlaylists: MutableState<Boolean>) {
+    MoreOptionRow(
+        viewModel,
+        true,
+        "Add to playlist",
+        R.drawable.playlist_add,
+        "Add to playlist"
+    ) {
+        showPlaylists.value = true
     }
 }
 
@@ -181,7 +254,7 @@ fun SongTagTextRow(value: MutableState<String>, viewModel: PlayerViewModel, text
                         verticalArrangement = Arrangement.Bottom
                     ) {
                         innerTextField()
-                        androidx.compose.foundation.Canvas(
+                        Canvas(
                             modifier = Modifier
                                 .fillMaxHeight(0.5f)
                                 .fillMaxWidth()

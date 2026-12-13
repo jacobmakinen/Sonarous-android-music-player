@@ -3,78 +3,43 @@ package com.sonarous.player.screens
 import android.content.Context
 import android.os.Bundle
 import androidx.annotation.OptIn
-import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.pager.PagerState
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.toMutableStateList
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.*
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
-import androidx.media3.common.MediaItem
-import androidx.media3.common.MediaMetadata
+import androidx.compose.ui.unit.*
+import androidx.media3.common.*
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaController
-import com.sonarous.player.LargeText
+import com.sonarous.player.*
 import com.sonarous.player.R
-import com.sonarous.player.ScrollBar
-import com.sonarous.player.SongInfo
-import com.sonarous.player.Text
 import com.sonarous.player.components.PlayerViewModel
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.*
 
 @ExperimentalFoundationApi
 @OptIn(UnstableApi::class)
 @Composable
 fun SongsScreen(
-    songs: List<SongInfo>,
+    songInfo: List<SongInfo>,
     mediaController: MediaController?,
     viewModel: PlayerViewModel,
     pagerState: PagerState,
     context: Context
 ) {
-    val mediaItemList by remember {
+    val songs = if (viewModel.playlistAllSongs) songInfo else viewModel.playlistSongs
+    val mediaItemList by remember(songs) {
         derivedStateOf {
             getMediaItemList(songs)
         }
     }
 
-    val playSongCallback = remember {
+    val playSongCallback = remember(songs) {
         { i: Int ->
             viewModel.queueingSongs = false
             viewModel.shuffleMode = false
@@ -106,7 +71,7 @@ fun SongsScreen(
         }
     }
 
-    val searchedPlaySongCallback = remember(searchedSongsMediaList) {
+    val playSearchedSongCallback = remember(searchedSongsMediaList) {
         { i: Int ->
             viewModel.queueingSongs = true
             viewModel.shuffleMode = false
@@ -135,58 +100,116 @@ fun SongsScreen(
         }
     }
 
-    Box {
-        Column {
-            if (viewModel.showSearchBar) {
-                SearchBar(
-                    searchText,
-                    viewModel,
-                    Modifier
-                        .padding(5.dp)
-                        .border(0.dp, Color.White)
-                        .padding(start = 10.dp),
-                )
-            } else {
-                searchText.value = ""
-            }
-            Row(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(viewModel.backgroundColor)
-                    .windowInsetsPadding(WindowInsets.statusBars)
-                    .windowInsetsPadding(WindowInsets.navigationBars),
-                verticalAlignment = Alignment.Top,
-                horizontalArrangement = Arrangement.Start
-            ) {
-                LazyColumn(
-                    modifier = Modifier
-                        .fillMaxHeight()
-                        .fillMaxWidth(0.955f),
-                    verticalArrangement = Arrangement.Top,
-                    horizontalAlignment = Alignment.Start,
-                    state = viewModel.songsScreenLazyColumnState,
-                ) {
-                    items(
-                        (if (searchText.value == "") songs.size else searchedSongs.size)
-                    ) { i ->
-                        SongRow(
-                            ( if (searchText.value == "") songs[i] else searchedSongs[i] ),
-                            viewModel,
-                            i,
-                            ( if (searchText.value == "") playSongCallback else searchedPlaySongCallback )
-                        )
-                    }
+    if (viewModel.currentPlaylist == null) {
+        Playlists(viewModel, songInfo, context) { playlist: String, songs: List<String> ->
+            viewModel.currentPlaylist = playlist
+            viewModel.playlistSongs = formPlaylist(songs, songInfo)
+            viewModel.playlistAllSongs = false
+        }
+    } else {
+        Box {
+            Column {
+                PlaylistBar(viewModel)
+                if (viewModel.showSearchBar) {
+                    SearchBar(
+                        searchText,
+                        viewModel,
+                        Modifier
+                            .padding(5.dp)
+                            .border(0.dp, Color.White)
+                            .padding(start = 10.dp),
+                    )
+                } else {
+                    searchText.value = ""
                 }
-                ScrollBar(
-                    viewModel.songsScreenLazyColumnState,
+                SongsColumn(
                     viewModel,
-                    (if (searchText.value == "") songs.size.toFloat() else searchedSongs.size.toFloat())
+                    searchText,
+                    songs,
+                    searchedSongs,
+                    playSongCallback,
+                    playSearchedSongCallback
+                )
+            }
+            if (viewModel.showMoreSongOptions) {
+                MoreSongOptions(viewModel, songInfo, mediaController, context)
+            }
+        }
+    }
+}
+
+@Composable
+fun PlaylistBar(viewModel: PlayerViewModel) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(50.dp)
+            .padding(5.dp)
+            .border(0.dp, viewModel.iconColor),
+        horizontalArrangement = Arrangement.Start,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        ReturnPlaylistButton(viewModel)
+        Text("[${viewModel.currentPlaylist}]", viewModel = viewModel, maxTextLength = 40)
+    }
+}
+
+@Composable
+private fun ReturnPlaylistButton(viewModel: PlayerViewModel) {
+    IconButton(
+        { viewModel.currentPlaylist = null },
+        modifier = Modifier.size(24.dp)
+    ) {
+        Icon(
+            painterResource(R.drawable.subdirectory_arrow),
+            tint = viewModel.iconColor,
+            contentDescription = "Return"
+        )
+    }
+}
+
+@Composable
+private fun SongsColumn(
+    viewModel: PlayerViewModel,
+    searchText: MutableState<String>,
+    songs: List<SongInfo>,
+    searchedSongs: List<SongInfo>,
+    playSongCallback: (Int) -> Unit,
+    playSearchedSongCallback: (Int) -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(viewModel.backgroundColor)
+            .windowInsetsPadding(WindowInsets.statusBars)
+            .windowInsetsPadding(WindowInsets.navigationBars),
+        verticalAlignment = Alignment.Top,
+        horizontalArrangement = Arrangement.Start
+    ) {
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxHeight()
+                .fillMaxWidth(0.955f),
+            verticalArrangement = Arrangement.Top,
+            horizontalAlignment = Alignment.Start,
+            state = viewModel.songsScreenLazyColumnState,
+        ) {
+            items(
+                (if (searchText.value == "") songs.size else searchedSongs.size)
+            ) { i ->
+                SongRow(
+                    ( if (searchText.value == "") songs[i] else searchedSongs[i] ),
+                    viewModel,
+                    i,
+                    ( if (searchText.value == "") playSongCallback else playSearchedSongCallback )
                 )
             }
         }
-        if (viewModel.showMoreSongOptions) {
-            MoreSongOptions(viewModel, mediaController, context)
-        }
+        ScrollBar(
+            viewModel.songsScreenLazyColumnState,
+            viewModel,
+            (if (searchText.value == "") songs.size.toFloat() else searchedSongs.size.toFloat())
+        )
     }
 }
 
