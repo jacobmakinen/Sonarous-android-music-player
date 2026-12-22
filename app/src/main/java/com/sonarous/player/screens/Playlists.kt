@@ -1,6 +1,8 @@
 package com.sonarous.player.screens
 
 import android.content.Context
+import androidx.compose.animation.*
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
@@ -8,6 +10,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.painterResource
@@ -16,31 +19,94 @@ import androidx.compose.ui.unit.*
 import com.sonarous.player.*
 import com.sonarous.player.R
 import com.sonarous.player.components.PlayerViewModel
+import kotlinx.coroutines.*
 
 @Composable
 fun Playlists(viewModel: PlayerViewModel, songInfo: List<SongInfo>, context: Context, allowPlaylistEditing: Boolean = true, onClick: (String, List<String>) -> Unit) {
+    val scope = rememberCoroutineScope()
+    // Whether playlists or songs are shown depends on viewmodel.currentPlaylist:
+        // >> So for animations use a separate local variable
+    var localCurrentPlaylist by remember { mutableStateOf<String?>(viewModel.previousSelectedPlaylist ?: "All") }
+    var animatedHeight by remember { mutableStateOf(60.dp) }
+    val animateHeightTransition = animateDpAsState(animatedHeight)
+    val ANIMATION_DELAY = 400L
+
     Box {
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(5.dp),
+                .padding(horizontal = 5.dp),
             horizontalAlignment = Alignment.Start,
             verticalArrangement = Arrangement.Top
         ) {
             // All songs
             item {
-                Playlist(viewModel, context, "All", List(songInfo.size) { songInfo[it].name }, allowPlaylistEditing) { _,_ ->
-                    viewModel.playlistAllSongs = true
-                    viewModel.currentPlaylist = "All"
+                AnimatedVisibility(
+                    localCurrentPlaylist == "All" || !viewModel.selectedPlaylist,
+                    enter = fadeIn() + expandVertically(),
+                    exit = fadeOut() + shrinkVertically()
+                ) {
+                    Playlist(
+                        viewModel,
+                        context,
+                        "All",
+                        List(songInfo.size) { songInfo[it].name },
+                        allowPlaylistEditing,
+                        Modifier.height(animateHeightTransition.value)
+                    ) { _, _ ->
+                        // Prevent animations when opened in more options
+                        if (!allowPlaylistEditing) return@Playlist
+                        viewModel.selectedPlaylist = true
+                        localCurrentPlaylist = "All"
+                        animatedHeight = 50.dp
+                        scope.launch {
+                            delay(ANIMATION_DELAY)
+                            viewModel.playlistAllSongs = true
+                            viewModel.currentPlaylist = "All"
+                            // Reset selected variable
+                            viewModel.selectedPlaylist = false
+                        }
+                    }
                 }
             }
             // Playlists
             items(viewModel.playlists.toList()) { (playlist, songs) ->
-                Playlist(viewModel, context,playlist, songs, allowPlaylistEditing, onClick)
+                AnimatedVisibility(
+                    localCurrentPlaylist == playlist || !viewModel.selectedPlaylist,
+                    enter = fadeIn() + expandVertically(),
+                    exit = fadeOut() + shrinkVertically()
+                ) {
+                    Playlist(
+                        viewModel, context, playlist,
+                        songs, allowPlaylistEditing,
+                        Modifier.height(animateHeightTransition.value)
+                    ) { playlist, songs ->
+                        // Prevent animations when opened in more options
+                        if (!allowPlaylistEditing) {
+                            onClick(playlist, songs)
+                            return@Playlist
+                        }
+                        // Animation
+                        viewModel.selectedPlaylist = true
+                        localCurrentPlaylist = playlist
+                        animatedHeight = 50.dp
+                        scope.launch {
+                            delay(ANIMATION_DELAY)
+                            onClick(playlist, songs)
+                            viewModel.selectedPlaylist = false
+                        }
+                    }
+                }
             }
             // Add a new playlist
             item {
-                NewPlaylist(viewModel, context)
+                AnimatedVisibility(
+                    !allowPlaylistEditing || !viewModel.selectedPlaylist,
+                    enter = fadeIn() + expandVertically(),
+                    exit = fadeOut() + shrinkVertically()
+                ) {
+                    NewPlaylist(viewModel, context)
+                }
             }
         }
     }
@@ -131,12 +197,13 @@ private fun Playlist(
     playlist: String,
     songs: List<String>,
     allowPlaylistEditing: Boolean,
+    modifier: Modifier = Modifier,
     onClick: (String, List<String>) -> Unit
 ) {
     val editingName = remember { mutableStateOf(false) }
-    val tmpPlaylistName = remember { mutableStateOf("") }
+    val tmpPlaylistName = remember { mutableStateOf(playlist) }
     Row(
-        Modifier
+        modifier
             .fillMaxWidth()
             .height(60.dp)
             .clickable { onClick(playlist, songs) }

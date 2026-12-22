@@ -41,12 +41,15 @@ class PlayerViewModel : ViewModel() {
     var lastPlayedUnshuffledSong = 0
     var mediaInfoPair: Pair<List<SongInfo>, List<AlbumInfo>>? = null
     var playlists by mutableStateOf<Map<String, List<String>>>(emptyMap())
+    var selectedPlaylist by mutableStateOf(false)
+    var previousSelectedPlaylist by mutableStateOf<String?>("")
     //========================= Playing modes =========================
     var isPlaying by mutableStateOf(false)
     var playingFromSongsScreen by mutableStateOf(true)
     var shuffleMode by mutableStateOf(false)
     var repeatMode by mutableIntStateOf(ExoPlayer.REPEAT_MODE_ALL)
     var queueingSongs by mutableStateOf(false)
+    var closingSongs by mutableStateOf(false)
     var currentPlaylist by mutableStateOf<String?>("All")
     var playlistAllSongs by mutableStateOf(true)
     var playlistSongs by mutableStateOf(listOf<SongInfo>())

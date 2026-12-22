@@ -3,6 +3,8 @@ package com.sonarous.player.screens
 import android.content.Context
 import android.os.Bundle
 import androidx.annotation.OptIn
+import androidx.compose.animation.*
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -14,6 +16,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.*
+import androidx.compose.ui.util.fastRoundToInt
 import androidx.media3.common.*
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaController
@@ -139,7 +142,7 @@ fun SongsScreen(
 }
 
 @Composable
-fun PlaylistBar(viewModel: PlayerViewModel) {
+private fun PlaylistBar(viewModel: PlayerViewModel) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -157,7 +160,21 @@ fun PlaylistBar(viewModel: PlayerViewModel) {
 @Composable
 private fun ReturnPlaylistButton(viewModel: PlayerViewModel) {
     IconButton(
-        { viewModel.currentPlaylist = null },
+        {
+            viewModel.closingSongs = true
+            CoroutineScope(Dispatchers.Main).launch {
+                // Set for the playlists screen
+                viewModel.previousSelectedPlaylist = viewModel.currentPlaylist
+                delay(1000)
+                viewModel.currentPlaylist = null
+                // Reset animation variable
+                viewModel.closingSongs = false
+                // Trigger playlist's enter animation
+                viewModel.selectedPlaylist = true
+                delay(100)
+                viewModel.selectedPlaylist = false
+            }
+        },
         modifier = Modifier.size(24.dp)
     ) {
         Icon(
@@ -177,6 +194,14 @@ private fun SongsColumn(
     playSongCallback: (Int) -> Unit,
     playSearchedSongCallback: (Int) -> Unit
 ) {
+    var targetItems by remember { mutableIntStateOf(0) }
+    val animatedItems = animateIntAsState(
+        targetItems,
+        tween(1000, 50)
+    )
+    val ANIMATED_ITEMS_BUFFER = 0
+    val APPROX_ITEMS_IN_VIEWPORT = 10
+    val currentSongs = if (searchText.value == "") songs else searchedSongs
     Row(
         modifier = Modifier
             .fillMaxSize()
@@ -194,22 +219,45 @@ private fun SongsColumn(
             horizontalAlignment = Alignment.Start,
             state = viewModel.songsScreenLazyColumnState,
         ) {
-            items(
-                (if (searchText.value == "") songs.size else searchedSongs.size)
-            ) { i ->
-                SongRow(
-                    ( if (searchText.value == "") songs[i] else searchedSongs[i] ),
-                    viewModel,
-                    i,
-                    ( if (searchText.value == "") playSongCallback else playSearchedSongCallback )
-                )
+            items(currentSongs.size) { i ->
+                // Only apply animated visibility to what's likely the viewable items for performance
+                if (i < APPROX_ITEMS_IN_VIEWPORT + ANIMATED_ITEMS_BUFFER) {
+                    AnimatedVisibility(
+                        i < animatedItems.value,
+                        enter = fadeIn() + expandVertically(),
+                        exit = fadeOut() + shrinkVertically()
+                    ) {
+                        SongRow(
+                            currentSongs[i],
+                            viewModel,
+                            i,
+                            (if (searchText.value == "") playSongCallback else playSearchedSongCallback)
+                        )
+                    }
+                } else if (animatedItems.value == APPROX_ITEMS_IN_VIEWPORT) {
+                    SongRow(
+                        currentSongs[i],
+                        viewModel,
+                        i,
+                        (if (searchText.value == "") playSongCallback else playSearchedSongCallback)
+                    )
+                }
             }
         }
         ScrollBar(
             viewModel.songsScreenLazyColumnState,
             viewModel,
-            (if (searchText.value == "") songs.size.toFloat() else searchedSongs.size.toFloat())
+            currentSongs.size.toFloat()
         )
+        LaunchedEffect(viewModel.closingSongs) {
+            targetItems = if (viewModel.closingSongs) {
+                // Exit view
+                0
+            } else {
+                // Enter view
+                APPROX_ITEMS_IN_VIEWPORT
+            }
+        }
     }
 }
 
