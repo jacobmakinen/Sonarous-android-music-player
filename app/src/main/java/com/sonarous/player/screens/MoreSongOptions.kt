@@ -71,7 +71,7 @@ fun MoreSongOptions(
                     .padding(horizontal = 5.dp)
                     .background(viewModel.backgroundColor)
             ) {
-                MoreOptionsNavigationRow(viewModel, showPlaylists, showEditSong)
+                MoreOptionsTopRow(viewModel, showPlaylists, showEditSong)
                 Column(
                     modifier = Modifier
                         .fillMaxHeight()
@@ -117,18 +117,21 @@ fun MoreSongOptions(
 }
 
 @Composable
-private fun MoreOptionsNavigationRow(viewModel: PlayerViewModel, showPlaylists: MutableState<Boolean>, showEditSong: MutableState<Boolean>) {
+private fun MoreOptionsTopRow(viewModel: PlayerViewModel, showPlaylists: MutableState<Boolean>, showEditSong: MutableState<Boolean>) {
     Row(
         Modifier
             .fillMaxWidth()
             .height(35.dp)
             .border(0.dp, viewModel.iconColor)
-            .padding(5.dp),
+            .padding(horizontal = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        OptionsWindowBackButton(viewModel, showPlaylists, showEditSong)
-        CloseOptionsWindowButton(viewModel)
+        Text("// ${viewModel.moreOptionsSelectedSong.name}", viewModel = viewModel)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            OptionsWindowBackButton(viewModel, showPlaylists, showEditSong)
+            CloseOptionsWindowButton(viewModel)
+        }
     }
 }
 
