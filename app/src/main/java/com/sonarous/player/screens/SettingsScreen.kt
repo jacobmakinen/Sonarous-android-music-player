@@ -335,6 +335,7 @@ fun SaveChangesButton(
             if (showLargeVisualizer != audioProcessor.usingLargeVisualiser && showLargeVisualizer != null) {
                 audioProcessor.switchVisualiserMode(showLargeVisualizer)
             }
+            audioProcessor.isVisualiserOn = viewModel.showVisualizer
             saveChanges(viewModel, context)
         },
         colors = ButtonDefaults.buttonColors(

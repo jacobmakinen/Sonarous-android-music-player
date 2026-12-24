@@ -134,6 +134,7 @@ class PlayerViewModel : ViewModel() {
         colorMap.putAll(intToColorMap)
         otherColorMap.putAll(intToColorMap)
         showVisualizer = settings.showVisualizer
+        PlayerService.AudioVisualizerProcessor.isVisualiserOn = settings.showVisualizer
         showLargeVisualizer = settings.showLargeVisualizer
     }
     //========================= Setters =========================
