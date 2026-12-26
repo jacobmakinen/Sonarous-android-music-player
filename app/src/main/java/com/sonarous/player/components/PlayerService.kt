@@ -1,44 +1,23 @@
 package com.sonarous.player.components
 
 import android.app.PendingIntent
-import android.content.Context
-import android.content.Intent
-import android.os.Handler
-import android.os.Process
+import android.content.*
+import android.os.*
 import android.util.Log
 import androidx.media3.common.C
-import androidx.media3.common.audio.AudioProcessor
-import androidx.media3.common.audio.SonicAudioProcessor
+import androidx.media3.common.audio.*
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.exoplayer.DefaultRenderersFactory
-import androidx.media3.exoplayer.ExoPlayer
-import androidx.media3.exoplayer.Renderer
-import androidx.media3.exoplayer.RenderersFactory
-import androidx.media3.exoplayer.audio.AudioRendererEventListener
-import androidx.media3.exoplayer.audio.AudioSink
-import androidx.media3.exoplayer.audio.DefaultAudioSink
+import androidx.media3.exoplayer.*
+import androidx.media3.exoplayer.audio.*
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
-import androidx.media3.session.MediaSession
-import androidx.media3.session.MediaSessionService
+import androidx.media3.session.*
 import com.sonarous.player.VisualiserData
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancelChildren
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.*
 import org.jtransforms.fft.DoubleFFT_1D
 import java.lang.Thread.sleep
-import java.nio.BufferUnderflowException
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
-import kotlin.math.cos
-import kotlin.math.log
-import kotlin.math.pow
-import kotlin.math.sqrt
+import java.nio.*
+import kotlin.math.*
 
 @UnstableApi
 class PlayerService : MediaSessionService() {
@@ -133,6 +112,10 @@ class PlayerService : MediaSessionService() {
         var usingSonicProcessor = false
         private val emissionScope = CoroutineScope(Dispatchers.Default + SupervisorJob())
         private var allowProcessorMod = true
+        // Hann window to reduce sound leakage // Precompute
+        private val window = DoubleArray(ARRAY_SIZE) { x ->
+            0.5 * (1.0 - cos(2.0 * Math.PI * x / (ARRAY_SIZE - 1)))
+        }
 
         // ---- Large visualiser
         var usingLargeVisualiser = true
@@ -245,20 +228,18 @@ class PlayerService : MediaSessionService() {
          */
         private fun getFftData(inputBuffer: ByteBuffer, fftArray: DoubleArray): Double {
             val shortBuffer = inputBuffer.asShortBuffer()
-            var shortValue: Short
+            val frames = minOf(ARRAY_SIZE, shortBuffer.remaining() / 2)
             var bufferVolume = 0.0
             for (i in 0 until ARRAY_SIZE) {
-                try {
-                    // Take both L and R channels and average them
-                    shortValue = ((shortBuffer.get().toInt() + shortBuffer.get().toInt()) / 2).toShort()
-                    bufferVolume += (shortValue * shortValue).toDouble() // To cancel out the - & + values
-                    fftArray[i] = shortValue / 32768.0 // Normalisation
-                } catch (_: BufferUnderflowException) {
-                    fftArray[i] = 0.0
-                    bufferVolume += 0.0
+                val sample = if (i < frames) {
+                    // Take both L & R channels
+                    (shortBuffer.get().toInt() + shortBuffer.get().toInt()) / 2
+                } else {
+                    0
                 }
-                val window = 0.5 * (1 - cos(2.0 * Math.PI * i / (ARRAY_SIZE - 1))) // Hann window to reduce sound leakage
-                fftArray[i] = fftArray[i] * window
+                fftArray[i] = sample / 32768.0 // Normalisation
+                bufferVolume += (sample * sample).toDouble() // To cancel out the - & + values
+                fftArray[i] = fftArray[i] * window[i]
             }
             fft.realForward(fftArray)
             return bufferVolume
